@@ -47,22 +47,23 @@
   flow.innerHTML = C.galeria.map(function (g, i) {
     var msg = '¡Hola! Vi en su web el trabajo "' + g.titulo + '" y quería pedir un presupuesto parecido.';
     return '<a class="card" href="' + wa(msg) + '" target="_blank" rel="noopener" aria-label="' + g.titulo + ': pedir presupuesto parecido">' +
-      '<img src="' + g.src + '" alt="' + g.titulo + '"' + (i > 1 ? ' loading="lazy"' : '') + '><span class="cap-t">' + g.titulo + '</span><span class="go">' + WA + '</span></a>';
+      '<img decoding="async" src="' + g.src + '" alt="' + g.titulo + '"' + (i > 1 ? ' loading="lazy"' : '') + '><span class="cap-t">' + g.titulo + '</span><span class="go">' + WA + '</span></a>';
   }).join('');
-  var cards = [].slice.call(flow.children);
+  var cards = [].slice.call(flow.children), pos = [], cw = 0, ticking = false;
+  function measure() { cw = cards[0].offsetWidth - 16; pos = cards.map(function (c) { return c.offsetLeft + c.offsetWidth / 2; }); coverflow(); }
   function coverflow() {
-    var c = flow.getBoundingClientRect(), mid = c.left + c.width / 2;
-    cards.forEach(function (el) {
-      var r = el.getBoundingClientRect(), d = (r.left + r.width / 2 - mid) / r.width;
-      var a = Math.min(Math.abs(d), 2);
-      el.style.transform = 'rotateY(' + (-d * 28) + 'deg) scale(' + (1 - a * 0.13) + ')';
-      el.style.opacity = 1 - a * 0.28;
-      el.style.zIndex = 10 - Math.round(a * 3);
-    });
+    ticking = false;
+    var mid = flow.scrollLeft + flow.clientWidth / 2;
+    for (var i = 0; i < cards.length; i++) {
+      var d = (pos[i] - mid) / cw, a = Math.abs(d);
+      if (a > 2.6) { if (cards[i]._h !== 1) { cards[i].style.transform = 'translateZ(0)'; cards[i]._h = 1; } continue; }
+      cards[i]._h = 0;
+      cards[i].style.transform = 'translateZ(0) perspective(900px) rotateY(' + (-d * 24).toFixed(1) + 'deg) scale(' + (1 - Math.min(a, 2) * 0.12).toFixed(3) + ')';
+    }
   }
-  flow.addEventListener('scroll', function () { requestAnimationFrame(coverflow); }, { passive: true });
-  window.addEventListener('resize', coverflow);
-  var step = function (n) { flow.scrollBy({ left: n * (cards[0].offsetWidth - 16), behavior: 'smooth' }); };
+  flow.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(coverflow); } }, { passive: true });
+  window.addEventListener('resize', measure);
+  var step = function (n) { flow.scrollBy({ left: n * cw, behavior: 'smooth' }); };
   $('#prev').onclick = function () { step(-1); };
   $('#next').onclick = function () { step(1); };
 
@@ -76,25 +77,31 @@
     a.href = wa(a.getAttribute('data-wa')); a.target = '_blank'; a.rel = 'noopener';
   });
 
-  // inclinación del techo 3D con el dedo o el mouse
-  var scene = $('#scene'), roof = $('#roof');
+  // inclinación del techo con el dedo o el mouse; pausa cuando no se ve
+  var scene = $('#scene'), roof = $('#roof'), tilt = $('#tilt'), k = 1, raf = 0;
+  function setT(rx, ry) { tilt.style.transform = 'translateY(-120px) scale(' + k + ') rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)'; }
+  var fit = function () { k = Math.min(1.15, scene.clientWidth / 430, scene.clientHeight / 330).toFixed(3); setT(-18, 0); };
+  fit(); addEventListener('resize', fit);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     scene.addEventListener('pointermove', function (e) {
-      var r = scene.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      roof.style.setProperty('--rx', (-18 + y * -22) + 'deg');
-      roof.style.setProperty('--ry', (x * 40) + 'deg');
-    });
-    scene.addEventListener('pointerleave', function () {
-      roof.style.setProperty('--rx', '-18deg'); roof.style.setProperty('--ry', '0deg');
-    });
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0;
+        var r = scene.getBoundingClientRect();
+        setT((-18 + ((e.clientY - r.top) / r.height - 0.5) * -22).toFixed(1), (((e.clientX - r.left) / r.width - 0.5) * 40).toFixed(1));
+      });
+    }, { passive: true });
+    scene.addEventListener('pointerleave', function () { setT(-18, 0); });
   }
-  var fit = function () { roof.style.setProperty('--k', Math.min(1.15, scene.clientWidth / 430, scene.clientHeight / 330)); };
-  fit(); addEventListener('resize', fit);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (en) { roof.classList.toggle('paused', !en[0].isIntersecting); }).observe(scene);
+  }
+  document.addEventListener('visibilitychange', function () { roof.classList.toggle('paused', document.hidden); });
 
   // loader
-  var off = function () { $('#loader').classList.add('off'); coverflow(); };
+  var off = function () { $('#loader').classList.add('off'); measure(); };
   addEventListener('load', function () { setTimeout(off, 350); });
   setTimeout(off, 2500);
-  coverflow();
+  measure();
+  addEventListener('load', measure);
 })();
