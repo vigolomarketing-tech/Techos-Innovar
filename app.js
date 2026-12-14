@@ -49,19 +49,8 @@
     return '<a class="card" href="' + wa(msg) + '" target="_blank" rel="noopener" aria-label="' + g.titulo + ': pedir presupuesto parecido">' +
       '<img decoding="async" src="' + g.src + '" alt="' + g.titulo + '"' + (i > 1 ? ' loading="lazy"' : '') + '><span class="cap-t">' + g.titulo + '</span><span class="go">' + WA + '</span></a>';
   }).join('');
-  var cards = [].slice.call(flow.children), pos = [], cw = 0, ticking = false;
-  function measure() { cw = cards[0].offsetWidth - 16; pos = cards.map(function (c) { return c.offsetLeft + c.offsetWidth / 2; }); coverflow(); }
-  function coverflow() {
-    ticking = false;
-    var mid = flow.scrollLeft + flow.clientWidth / 2;
-    for (var i = 0; i < cards.length; i++) {
-      var d = (pos[i] - mid) / cw, a = Math.abs(d);
-      if (a > 2.6) { if (cards[i]._h !== 1) { cards[i].style.transform = 'translateZ(0)'; cards[i]._h = 1; } continue; }
-      cards[i]._h = 0;
-      cards[i].style.transform = 'translateZ(0) perspective(900px) rotateY(' + (-d * 24).toFixed(1) + 'deg) scale(' + (1 - Math.min(a, 2) * 0.12).toFixed(3) + ')';
-    }
-  }
-  flow.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(coverflow); } }, { passive: true });
+  var cards = [].slice.call(flow.children), cw = 0;
+  function measure() { cw = cards[0].offsetWidth + 14; }
   window.addEventListener('resize', measure);
   var step = function (n) { flow.scrollBy({ left: n * cw, behavior: 'smooth' }); };
   $('#prev').onclick = function () { step(-1); };
