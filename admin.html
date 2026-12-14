@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel | Techos Innovar</title><meta name="robots" content="noindex">
+<link rel="icon" href="img/favicon-32.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,sans-serif;background:#0b0d10;color:#fff;padding:16px 16px 90px}
+h1{font-size:26px;margin:8px 0}h2{font-size:18px;color:#f0a020;margin:28px 0 10px}
+.box{max-width:720px;margin:0 auto}
+input[type=text],input[type=password]{width:100%;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid #2b3038;background:#14171c;color:#fff;font:inherit}
+label{display:block;font-size:13px;color:#9aa1ab;margin:12px 0 4px}
+button,.file{min-height:46px;padding:0 20px;border:0;border-radius:999px 999px 999px 14px;font:700 15px system-ui;cursor:pointer;background:#f0a020;color:#0b0d10;display:inline-flex;align-items:center}
+button.g{background:#25d366}button.x{background:#2b3038;color:#fff}
+.row{display:flex;gap:10px;align-items:center;background:#14171c;border-radius:20px;padding:10px;margin:8px 0}
+.row img{width:64px;height:64px;object-fit:cover;border-radius:14px;flex:none}
+.row input[type=text]{min-height:44px}
+.file input{display:none}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:#0b0d10ee;display:flex;gap:10px;justify-content:center}
+.note{font-size:13px;color:#9aa1ab}#ok{color:#25d366;font-weight:700}
+</style></head><body><div class="box">
+<div id="gate"><h1>Panel de administración</h1><label>Clave</label><input type="password" id="pin" autocomplete="off"><p><button id="enter">Entrar</button> <span id="err" class="note"></span></p></div>
+<div id="app" hidden>
+<h1>Techos Innovar</h1>
+<p class="note">Editá textos, WhatsApp, fotos y trabajos. En esta demo los cambios se guardan en este navegador; en la versión final se guardan en la nube.</p>
+<h2>General</h2>
+<label>WhatsApp (con 549, sin + ni espacios)</label><input type="text" id="whatsapp" inputmode="numeric">
+<label>Frase principal</label><input type="text" id="eslogan">
+<h2>Servicios</h2><div id="serv"></div>
+<h2>Trabajos realizados</h2><div id="gal"></div>
+<p><label class="file" style="cursor:pointer">+ Agregar trabajo<input type="file" accept="image/*" id="addImg"></label></p>
+<div class="bar"><button class="g" id="save">Guardar cambios</button><button class="x" id="reset">Restaurar</button><a href="index.html" style="align-self:center;color:#f0a020">Ver web</a><span id="ok"></span></div>
+</div></div>
+<script src="data.js"></script>
+<script>
+var KEY='techosinnovar_cfg',$=function(s){return document.querySelector(s)};
+var o={};try{o=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+var S=CONFIG.servicios.map(function(s){var m=(o.servicios||[]).find(function(x){return x.id===s.id})||{};return{id:s.id,titulo:m.titulo||s.titulo,img:m.img||s.img||''}});
+var G=(o.galeria&&o.galeria.length?o.galeria:CONFIG.galeria).map(function(g){return{src:g.src,titulo:g.titulo}});
+function shrink(file,cb){var r=new FileReader();r.onload=function(){var i=new Image();i.onload=function(){var k=Math.min(1,800/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.78))};i.src=r.result};r.readAsDataURL(file)}
+function draw(){
+  $('#serv').innerHTML='';S.forEach(function(s,i){var d=document.createElement('div');d.className='row';
+    d.innerHTML=(s.img?'<img src="'+s.img+'" alt="">':'')+'<input type="text" value="'+s.titulo.replace(/"/g,'&quot;')+'">'+(s.img?'<label class="file x">Foto<input type="file" accept="image/*"></label>':'');
+    d.querySelector('input[type=text]').oninput=function(e){S[i].titulo=e.target.value};
+    var f=d.querySelector('input[type=file]');if(f)f.onchange=function(e){shrink(e.target.files[0],function(u){S[i].img=u;draw()})};
+    $('#serv').appendChild(d)});
+  $('#gal').innerHTML='';G.forEach(function(g,i){var d=document.createElement('div');d.className='row';
+    d.innerHTML='<img src="'+g.src+'" alt=""><input type="text" value="'+g.titulo.replace(/"/g,'&quot;')+'"><label class="file x">Cambiar<input type="file" accept="image/*"></label><button class="x" aria-label="Quitar">✕</button>';
+    d.querySelector('input[type=text]').oninput=function(e){G[i].titulo=e.target.value};
+    d.querySelector('input[type=file]').onchange=function(e){shrink(e.target.files[0],function(u){G[i].src=u;draw()})};
+    d.querySelector('button').onclick=function(){G.splice(i,1);draw()};
+    $('#gal').appendChild(d)});
+}
+$('#addImg').onchange=function(e){shrink(e.target.files[0],function(u){G.push({src:u,titulo:'Nuevo trabajo'});draw();e.target.value=''})};
+$('#enter').onclick=function(){if($('#pin').value===CONFIG.admin.pin){$('#gate').hidden=true;$('#app').hidden=false;$('#whatsapp').value=o.whatsapp||CONFIG.contacto.whatsapp;$('#eslogan').value=o.eslogan||CONFIG.negocio.eslogan;draw()}else $('#err').textContent='Clave incorrecta'};
+$('#pin').onkeydown=function(e){if(e.key==='Enter')$('#enter').click()};
+$('#save').onclick=function(){try{localStorage.setItem(KEY,JSON.stringify({whatsapp:$('#whatsapp').value.replace(/\D/g,''),eslogan:$('#eslogan').value,servicios:S,galeria:G}));$('#ok').textContent='Guardado ✓'}catch(e){$('#ok').textContent='Muchas fotos pesadas, quitá alguna'}setTimeout(function(){$('#ok').textContent=''},2500)};
+$('#reset').onclick=function(){if(confirm('¿Volver a los datos originales?')){localStorage.removeItem(KEY);location.reload()}};
+</script></body></html>
